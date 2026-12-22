@@ -1,9 +1,26 @@
 import os
+import time
 from pathlib import Path
-from typing import IO
+from typing import IO, Any
 
 import click
 import httpx
+
+
+TIMEOUT = 60
+
+
+def request_with_retries(method: str, url: str, **kwargs: Any) -> httpx.Response:
+    for delay in (2, 4, 8):
+        try:
+            response = httpx.request(method, url, timeout=TIMEOUT, **kwargs)
+        except httpx.TransportError:
+            pass
+        else:
+            if response.status_code not in {429, 500, 502, 503, 504}:
+                return response
+        time.sleep(delay)
+    return httpx.request(method, url, timeout=TIMEOUT, **kwargs)
 
 
 @click.group()
@@ -18,7 +35,8 @@ def cli() -> None:
 def get_tf_workspace_id(
     tf_api_token: str, tf_organization: str, tf_workspace: str
 ) -> None:
-    response = httpx.get(
+    response = request_with_retries(
+        "GET",
         f"https://app.terraform.io/api/v2/organizations/{tf_organization}/workspaces/{tf_workspace}",
         headers={
             "authorization": f"Bearer {tf_api_token}",
@@ -41,7 +59,8 @@ def get_tf_workspace_id(
 def update_tf_variables(
     tf_api_token: str, tf_workspace_id: str, tf_variables_file: IO
 ) -> None:
-    response = httpx.get(
+    response = request_with_retries(
+        "GET",
         f"https://app.terraform.io/api/v2/workspaces/{tf_workspace_id}/vars",
         headers={
             "authorization": f"Bearer {tf_api_token}",
@@ -62,7 +81,8 @@ def update_tf_variables(
             raise click.ClickException(msg)
         variable_id = variable["id"]
         variable["attributes"]["value"] = value
-        response = httpx.patch(
+        response = request_with_retries(
+            "PATCH",
             f"https://app.terraform.io/api/v2/workspaces/{tf_workspace_id}/vars/{variable_id}",
             headers={
                 "authorization": f"Bearer {tf_api_token}",
@@ -87,6 +107,7 @@ def update_tf_variables(
 def trigger_tf_run(tf_api_token: str, tf_workspace_id: str, gh_repo_name: str) -> None:
     response = httpx.post(
         "https://app.terraform.io/api/v2/runs",
+        timeout=TIMEOUT,
         headers={
             "authorization": f"Bearer {tf_api_token}",
             "content-type": "application/vnd.api+json",
