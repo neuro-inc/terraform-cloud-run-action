@@ -33,8 +33,9 @@ runs:
         VARIABLES: ${{ inputs.variables }}
       run: |
         moved_workspaces=(control-plane-apps-dev)
+        normalized_workspace=$(printf '%s' "$WORKSPACE" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
         for workspace in "${moved_workspaces[@]}"; do
-          if [[ "$WORKSPACE" == "$workspace" ]]; then
+          if [[ "$normalized_workspace" == "$workspace" ]]; then
             echo "moved=true" >> "$GITHUB_OUTPUT"
             {
               printf '### %s\n\n' "$WORKSPACE"

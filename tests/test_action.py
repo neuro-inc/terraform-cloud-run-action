@@ -59,7 +59,27 @@ def test_moved_workspace(steps, tmp_path, variables):
 
 @pytest.mark.parametrize(
     "workspace",
-    ["control-plane-apps-prod", "control-plane-apps-dev-old", "x-control-plane-apps-dev"],
+    [
+        "control-plane-apps-dev ",
+        " control-plane-apps-dev",
+        "control-plane-apps-dev\n",
+        "Control-Plane-Apps-Dev",
+    ],
+)
+def test_normalized_moved_workspace(steps, tmp_path, workspace):
+    output, summary = run_moved(steps, tmp_path, workspace, "version=1.2.3")
+
+    assert output == "moved=true\n"
+    assert summary.startswith(f"### {workspace}\n\n")
+
+
+@pytest.mark.parametrize(
+    "workspace",
+    [
+        "control-plane-apps-prod-new",
+        "control-plane-apps-dev-old",
+        "x-control-plane-apps-dev",
+    ],
 )
 def test_managed_workspace(steps, tmp_path, workspace):
     output, summary = run_moved(steps, tmp_path, workspace, "version=1.2.3")
