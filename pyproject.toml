@@ -24,3 +24,7 @@ keep-runtime-typing = true
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+
+[[tool.mypy.overrides]]
+module = "yaml"
+ignore_missing_imports = true
