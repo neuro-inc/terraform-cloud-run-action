@@ -2,6 +2,8 @@
 
 GitHub action for triggering Terraform Cloud runs
 
+For workspaces that have left HCP Terraform (currently `control-plane-apps-dev`), the action skips all HCP Terraform calls and lists the requested variables in the job summary without setting them.
+
 Workflow with the action usage example:
 
 ```

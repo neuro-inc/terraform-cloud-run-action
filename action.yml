@@ -25,12 +25,34 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Check for moved workspace
+      id: moved
+      shell: bash
+      env:
+        WORKSPACE: ${{ inputs.workspace }}
+        VARIABLES: ${{ inputs.variables }}
+      run: |
+        moved_workspaces=(control-plane-apps-dev)
+        for workspace in "${moved_workspaces[@]}"; do
+          if [[ "$WORKSPACE" == "$workspace" ]]; then
+            echo "moved=true" >> "$GITHUB_OUTPUT"
+            {
+              printf '### %s\n\n' "$WORKSPACE"
+              echo "HCP Terraform does not manage this workspace, and this job set no variables."
+              printf '\nRequested variables:\n\n```\n%s\n```\n' "$VARIABLES"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+        done
+        echo "moved=false" >> "$GITHUB_OUTPUT"
     - name: Install python
+      if: ${{ steps.moved.outputs.moved != 'true' }}
       uses: actions/setup-python@v5
       with:
         python-version: 3.11
     - name: Install requirements
       shell: bash
+      if: ${{ steps.moved.outputs.moved != 'true' }}
       run: |
         cd ${{ github.action_path }}
         python -m venv venv
@@ -39,6 +61,7 @@ runs:
     - name: Get workspace id
       id: get_workspace_id
       shell: bash
+      if: ${{ steps.moved.outputs.moved != 'true' }}
       run: |
         cd ${{ github.action_path }}
         source venv/bin/activate
@@ -48,7 +71,7 @@ runs:
           --tf-workspace ${{ inputs.workspace }}
     - name: Update variables
       shell: bash
-      if: ${{ inputs.variables != '' }}
+      if: ${{ steps.moved.outputs.moved != 'true' && inputs.variables != '' }}
       run: |
         cd ${{ github.action_path }}
         source venv/bin/activate
@@ -60,7 +83,7 @@ runs:
         VARS
     - name: Trigger run
       shell: bash
-      if: ${{ inputs.apply == 'true' }}
+      if: ${{ steps.moved.outputs.moved != 'true' && inputs.apply == 'true' }}
       run: |
         cd ${{ github.action_path }}
         source venv/bin/activate
